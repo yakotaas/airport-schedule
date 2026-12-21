@@ -1,0 +1,4174 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Информационная система «Аэропорт»",
+    "version": "1.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "Account": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Идентификатор записи",
+            "format": "uuid"
+          },
+          "login": {
+            "type": "string",
+            "description": "Логин",
+            "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+            "example": "teacher"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Фамилия, имя и отчество",
+            "maxLength": 120
+          },
+          "role": {
+            "type": "string",
+            "description": "Роль пользователя",
+            "enum": [
+              "USER",
+              "OPERATOR",
+              "ADMIN"
+            ]
+          },
+          "emailConfirmed": {
+            "type": "boolean",
+            "description": "Электронная почта подтверждена"
+          },
+          "isBlocked": {
+            "type": "boolean",
+            "description": "Учётная запись заблокирована"
+          }
+        },
+        "required": [
+          "id",
+          "login",
+          "fullName",
+          "role",
+          "emailConfirmed",
+          "isBlocked"
+        ]
+      },
+      "Airport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Идентификатор записи",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Название аэропорта",
+            "maxLength": 120
+          },
+          "city": {
+            "type": "string",
+            "description": "Город",
+            "maxLength": 120
+          },
+          "country": {
+            "type": "string",
+            "description": "Страна",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "country"
+        ]
+      },
+      "Flight": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Идентификатор записи",
+            "format": "uuid"
+          },
+          "flightNumber": {
+            "type": "string",
+            "description": "Опубликованный номер рейса",
+            "maxLength": 20
+          },
+          "departureAirportId": {
+            "type": "string",
+            "description": "Идентификатор записи",
+            "format": "uuid"
+          },
+          "arrivalAirportId": {
+            "type": "string",
+            "description": "Идентификатор записи",
+            "format": "uuid"
+          },
+          "departureAt": {
+            "type": "string",
+            "description": "Дата и время с часовым смещением",
+            "format": "date-time"
+          },
+          "arrivalAt": {
+            "type": "string",
+            "description": "Дата и время с часовым смещением",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "Статус рейса",
+            "enum": [
+              "SCHEDULED",
+              "DELAYED",
+              "CANCELLED",
+              "DEPARTED",
+              "ARRIVED"
+            ]
+          },
+          "departureAirport": {
+            "$ref": "#/components/schemas/Airport"
+          },
+          "arrivalAirport": {
+            "$ref": "#/components/schemas/Airport"
+          }
+        },
+        "required": [
+          "id",
+          "flightNumber",
+          "departureAirportId",
+          "arrivalAirportId",
+          "departureAt",
+          "arrivalAt",
+          "status",
+          "departureAirport",
+          "arrivalAirport"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "Стабильный код ошибки"
+              },
+              "message": {
+                "type": "string",
+                "description": "Описание ошибки"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "bearerSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Токен сессии из ответа POST /api/v1/auth/login"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Проверка соединения с PostgreSQL",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "description": "ok"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "summary": "Регистрация по логину и паролю с выдачей токена сессии",
+        "description": "Публичная операция.",
+        "responses": {
+          "201": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Идентификатор записи",
+                          "format": "uuid"
+                        },
+                        "login": {
+                          "type": "string",
+                          "description": "Логин",
+                          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+                          "example": "teacher"
+                        },
+                        "fullName": {
+                          "type": "string",
+                          "description": "Фамилия, имя и отчество",
+                          "maxLength": 120
+                        },
+                        "role": {
+                          "type": "string",
+                          "description": "Роль пользователя",
+                          "enum": [
+                            "USER",
+                            "OPERATOR",
+                            "ADMIN"
+                          ]
+                        },
+                        "emailConfirmed": {
+                          "type": "boolean",
+                          "description": "Электронная почта подтверждена"
+                        },
+                        "isBlocked": {
+                          "type": "boolean",
+                          "description": "Учётная запись заблокирована"
+                        },
+                        "token": {
+                          "type": "string",
+                          "description": "64 шестнадцатеричных символа",
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "login",
+                        "fullName",
+                        "role",
+                        "emailConfirmed",
+                        "isBlocked",
+                        "token"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Дубликат или зависимая запись",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICT",
+                    "message": "Дубликат или зависимая запись"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "description": "Логин",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+                    "example": "teacher"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Пароль от 8 до 72 байт",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "description": "Фамилия, имя и отчество",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "login",
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/confirm-email": {
+      "post": {
+        "summary": "Подтверждение электронной почты",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "emailConfirmed": {
+                          "type": "boolean",
+                          "description": "Адрес подтверждён"
+                        }
+                      },
+                      "required": [
+                        "emailConfirmed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "64 шестнадцатеричных символа",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "summary": "Вход и получение токена сессии",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Идентификатор записи",
+                          "format": "uuid"
+                        },
+                        "login": {
+                          "type": "string",
+                          "description": "Логин",
+                          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+                          "example": "teacher"
+                        },
+                        "fullName": {
+                          "type": "string",
+                          "description": "Фамилия, имя и отчество",
+                          "maxLength": 120
+                        },
+                        "role": {
+                          "type": "string",
+                          "description": "Роль пользователя",
+                          "enum": [
+                            "USER",
+                            "OPERATOR",
+                            "ADMIN"
+                          ]
+                        },
+                        "emailConfirmed": {
+                          "type": "boolean",
+                          "description": "Электронная почта подтверждена"
+                        },
+                        "isBlocked": {
+                          "type": "boolean",
+                          "description": "Учётная запись заблокирована"
+                        },
+                        "token": {
+                          "type": "string",
+                          "description": "64 шестнадцатеричных символа",
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "login",
+                        "fullName",
+                        "role",
+                        "emailConfirmed",
+                        "isBlocked",
+                        "token"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "description": "Логин",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+                    "example": "teacher"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Пароль",
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "login",
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/request": {
+      "post": {
+        "summary": "Запрос письма для аккаунтов с привязанной почтой",
+        "description": "Публичная операция.",
+        "responses": {
+          "202": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "accepted": {
+                          "type": "boolean",
+                          "description": "Запрос принят"
+                        }
+                      },
+                      "required": [
+                        "accepted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "description": "Логин",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+                    "example": "teacher"
+                  }
+                },
+                "required": [
+                  "login"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/reset": {
+      "post": {
+        "summary": "Установка нового пароля",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "passwordReset": {
+                          "type": "boolean",
+                          "description": "Пароль изменён"
+                        }
+                      },
+                      "required": [
+                        "passwordReset"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "description": "Логин",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+                    "example": "teacher"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "description": "Пароль от 8 до 72 байт",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72
+                  },
+                  "token": {
+                    "type": "string",
+                    "description": "64 шестнадцатеричных символа",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "login",
+                  "newPassword",
+                  "token"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "summary": "Завершение сессии",
+        "description": "Доступ: USER, OPERATOR, ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "loggedOut": {
+                          "type": "boolean",
+                          "description": "Сессия закрыта"
+                        }
+                      },
+                      "required": [
+                        "loggedOut"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/account": {
+      "get": {
+        "summary": "Личный профиль",
+        "description": "Доступ: USER, OPERATOR, ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Account"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Изменение ФИО в своём профиле",
+        "description": "Доступ: USER, OPERATOR, ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Account"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "description": "Фамилия, имя и отчество",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "fullName"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/flights": {
+      "get": {
+        "summary": "Расписание",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Flight"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "type": "string",
+              "description": "Дата вылета по Минску",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flightNumber",
+            "schema": {
+              "type": "string",
+              "description": "Опубликованный номер рейса",
+              "maxLength": 20
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "type": "string",
+              "description": "Пара городов или названий аэропортов в формате Минск-Москва"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Добавление рейса",
+        "description": "Доступ: OPERATOR, ADMIN.",
+        "responses": {
+          "201": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Flight"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Дубликат или зависимая запись",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICT",
+                    "message": "Дубликат или зависимая запись"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flightNumber": {
+                    "type": "string",
+                    "description": "Опубликованный номер рейса",
+                    "maxLength": 20
+                  },
+                  "departureAirportId": {
+                    "type": "string",
+                    "description": "Идентификатор записи",
+                    "format": "uuid"
+                  },
+                  "arrivalAirportId": {
+                    "type": "string",
+                    "description": "Идентификатор записи",
+                    "format": "uuid"
+                  },
+                  "departureAt": {
+                    "type": "string",
+                    "description": "Дата и время с часовым смещением",
+                    "format": "date-time"
+                  },
+                  "arrivalAt": {
+                    "type": "string",
+                    "description": "Дата и время с часовым смещением",
+                    "format": "date-time"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "Статус рейса",
+                    "enum": [
+                      "SCHEDULED",
+                      "DELAYED",
+                      "CANCELLED",
+                      "DEPARTED",
+                      "ARRIVED"
+                    ]
+                  }
+                },
+                "required": [
+                  "flightNumber",
+                  "departureAirportId",
+                  "arrivalAirportId",
+                  "departureAt",
+                  "arrivalAt",
+                  "status"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/flights/search": {
+      "get": {
+        "summary": "Поиск рейсов",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Flight"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "type": "string",
+              "description": "Дата вылета по Минску",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flightNumber",
+            "schema": {
+              "type": "string",
+              "description": "Опубликованный номер рейса",
+              "maxLength": 20
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "type": "string",
+              "description": "Пара городов или названий аэропортов в формате Минск-Москва"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/flights/{id}": {
+      "get": {
+        "summary": "Карточка рейса",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Flight"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Идентификатор записи",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Изменение рейса",
+        "description": "Доступ: OPERATOR, ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Flight"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Дубликат или зависимая запись",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICT",
+                    "message": "Дубликат или зависимая запись"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Идентификатор записи",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "flightNumber": {
+                    "type": "string",
+                    "description": "Опубликованный номер рейса",
+                    "maxLength": 20
+                  },
+                  "departureAirportId": {
+                    "type": "string",
+                    "description": "Идентификатор записи",
+                    "format": "uuid"
+                  },
+                  "arrivalAirportId": {
+                    "type": "string",
+                    "description": "Идентификатор записи",
+                    "format": "uuid"
+                  },
+                  "departureAt": {
+                    "type": "string",
+                    "description": "Дата и время с часовым смещением",
+                    "format": "date-time"
+                  },
+                  "arrivalAt": {
+                    "type": "string",
+                    "description": "Дата и время с часовым смещением",
+                    "format": "date-time"
+                  },
+                  "status": {
+                    "type": "string",
+                    "description": "Статус рейса",
+                    "enum": [
+                      "SCHEDULED",
+                      "DELAYED",
+                      "CANCELLED",
+                      "DEPARTED",
+                      "ARRIVED"
+                    ]
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удаление рейса",
+        "description": "Доступ: OPERATOR, ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deleted": {
+                          "type": "boolean",
+                          "description": "Запись удалена"
+                        }
+                      },
+                      "required": [
+                        "deleted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Идентификатор записи",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/airports": {
+      "get": {
+        "summary": "Справочник аэропортов",
+        "description": "Доступ: ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Airport"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Добавление аэропорта",
+        "description": "Доступ: ADMIN.",
+        "responses": {
+          "201": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Airport"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Название аэропорта",
+                    "maxLength": 120
+                  },
+                  "city": {
+                    "type": "string",
+                    "description": "Город",
+                    "maxLength": 120
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "Страна",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "name",
+                  "city",
+                  "country"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/airports/{id}": {
+      "patch": {
+        "summary": "Изменение аэропорта",
+        "description": "Доступ: ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Airport"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Идентификатор записи",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Название аэропорта",
+                    "maxLength": 120
+                  },
+                  "city": {
+                    "type": "string",
+                    "description": "Город",
+                    "maxLength": 120
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "Страна",
+                    "maxLength": 120
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Удаление аэропорта",
+        "description": "Доступ: ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "deleted": {
+                          "type": "boolean",
+                          "description": "Запись удалена"
+                        }
+                      },
+                      "required": [
+                        "deleted"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Дубликат или зависимая запись",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICT",
+                    "message": "Дубликат или зависимая запись"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Идентификатор записи",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/operators": {
+      "get": {
+        "summary": "Список операторов",
+        "description": "Доступ: ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Account"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Создание подтверждённой учётной записи оператора",
+        "description": "Доступ: ADMIN.",
+        "responses": {
+          "201": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Account"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Дубликат или зависимая запись",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "CONFLICT",
+                    "message": "Дубликат или зависимая запись"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "description": "Логин",
+                    "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]{2,31}$",
+                    "example": "teacher"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Пароль от 8 до 72 байт",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "description": "Фамилия, имя и отчество",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "login",
+                  "password",
+                  "fullName"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/operators/{id}": {
+      "patch": {
+        "summary": "Изменение ФИО или блокировка оператора",
+        "description": "Доступ: ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Account"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Идентификатор записи",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "description": "Фамилия, имя и отчество",
+                    "maxLength": 120
+                  },
+                  "isBlocked": {
+                    "type": "boolean",
+                    "description": "Учётная запись заблокирована"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/users/{id}": {
+      "patch": {
+        "summary": "Изменение ФИО пользователя сотрудником",
+        "description": "Доступ: OPERATOR, ADMIN.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Account"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Некорректные данные"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действующая сессия или правильный пароль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Требуется действующая сессия или правильный пароль"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ запрещён",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "Доступ запрещён"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс или токен не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "NOT_FOUND",
+                    "message": "Ресурс или токен не найден"
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Сбой сервера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Сбой сервера"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных или SMTP недоступны",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "DATABASE_UNAVAILABLE",
+                    "message": "База данных или SMTP недоступны"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Идентификатор записи",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "description": "Фамилия, имя и отчество",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "fullName"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vector/sort": {
+      "post": {
+        "summary": "Сортировка целочисленного вектора из лабораторной №3",
+        "description": "Публичная операция.",
+        "responses": {
+          "200": {
+            "description": "Успешная операция",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "original": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "integer",
+                        "format": "int32"
+                      }
+                    },
+                    "sorted": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "integer",
+                        "format": "int32"
+                      }
+                    }
+                  },
+                  "required": [
+                    "original",
+                    "sorted"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "description": "Сообщение об ошибке"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Тело запроса превышает 1 МиБ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "HTTP_ERROR",
+                    "message": "Тело запроса превышает 1 МиБ"
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Лимит запросов исчерпан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": {
+                    "code": "RATE_LIMIT_EXCEEDED",
+                    "message": "Лимит запросов исчерпан"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Секунд до повторного запроса",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "numbers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "format": "int32"
+                    }
+                  }
+                },
+                "required": [
+                  "numbers"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

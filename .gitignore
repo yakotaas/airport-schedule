@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+
+.DS_Store
+.vscode/
+.idea/
+
+build/
+cmake-build-*/
+__pycache__/
+*.pyc
+
+node_modules/

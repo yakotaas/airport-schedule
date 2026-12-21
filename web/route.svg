@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 190">
+<defs>
+<pattern id="grid" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.55" fill="#55635d"/></pattern>
+<linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".35" stop-color="white"/><stop offset=".72" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+<mask id="m"><rect width="540" height="190" fill="url(#fade)"/></mask>
+</defs>
+<g mask="url(#m)">
+<path fill="url(#grid)" d="M25 51 84 19 108 28 140 18 153 38 134 54 148 63 130 81 96 87 85 107 109 122 95 125 71 107 53 73 21 70ZM104 120 130 117 165 136 153 151 130 161 124 185 115 178 114 157 100 140ZM159 18 226 8 207 37 175 51ZM222 94 236 77 259 78 271 88 277 105 305 114 286 136 268 169 254 166 248 128 224 123 217 104ZM212 74 223 60 246 57 268 30 302 37 326 23 369 29 405 12 443 22 507 19 527 39 473 57 458 75 423 82 405 110 385 97 365 103 351 127 331 97 312 92 299 110 282 86 305 80 273 71 267 82 246 70 219 82ZM398 117 427 126 435 135 410 129ZM426 150 451 134 465 140 483 165 464 179 451 162 421 170ZM202 49 216 44 221 56 209 61Z"/>
+<g fill="none" stroke="#bdfa52"><path d="M67 143Q209 1 472 77" stroke-dasharray="5 6" stroke-width="1.6"/>
+<circle cx="118" cy="104" r="9"/><circle cx="118" cy="104" r="3" fill="#bdfa52"/></g>
+<path transform="translate(326 55) rotate(2)" fill="#bdfa52" d="M27 0Q24-4 18-4H6L-7-23H-13L-7-4H-19L-24-10H-28L-25 0-28 10H-24L-19 4H-7L-13 23H-7L6 4H18Q24 4 27 0Z"/>
+</g></svg>
